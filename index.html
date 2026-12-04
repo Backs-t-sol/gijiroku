@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="議事録">
+<meta name="theme-color" content="#1f4e79">
+<title>議事録メーカー</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #e2e6ee;
+    --main: #1f4e79; --main-weak: #e7eef6; --rec: #d93a3a; --ok: #2e7d4f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e7eaf0; --muted: #98a1b3; --line: #2c3340;
+      --main: #6ea8dc; --main-weak: #1e2b3a; --rec: #ff5c5c; --ok: #5fc38a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 12px 16px 150px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+    padding-top: max(10px, env(safe-area-inset-top)); background: var(--main); color: #fff; position: sticky; top: 0; z-index: 5; }
+  @media (prefers-color-scheme: dark) { header { background: #17324d; } }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header button { background: rgba(255,255,255,.15); border: 0; color: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 160px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+  input, textarea, select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  textarea { resize: vertical; }
+  .tabs { display: flex; gap: 4px; margin: 4px 0 10px; }
+  .tabs button { flex: 1; padding: 9px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; cursor: pointer; }
+  .tabs button.on { background: var(--main); color: #fff; border-color: var(--main); }
+  .btn { padding: 9px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .btn.primary { background: var(--main); border-color: var(--main); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); font-size: 13px; }
+  #lines { min-height: 120px; }
+  .line { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); align-items: flex-start; }
+  .line .time { color: var(--muted); font-size: 12px; min-width: 58px; padding-top: 3px; font-variant-numeric: tabular-nums; }
+  .line .spk { font-size: 12px; background: var(--main-weak); color: var(--main); border-radius: 6px; padding: 1px 6px; margin-top: 2px; white-space: nowrap; cursor: pointer; border: 0; }
+  .line .txt { flex: 1; outline: none; word-break: break-word; }
+  .line .txt:focus { background: var(--main-weak); border-radius: 4px; }
+  .line .del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+  #interim { color: var(--muted); font-style: italic; padding: 6px 0; min-height: 1.6em; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+  .recbar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+    padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5; }
+  .recbar .inner { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  #recBtn { width: 62px; height: 62px; border-radius: 50%; border: 4px solid var(--rec); background: var(--card); cursor: pointer; flex: none; display: grid; place-items: center; }
+  #recBtn span { width: 26px; height: 26px; background: var(--rec); border-radius: 50%; transition: all .15s; }
+  #recBtn.on span { border-radius: 5px; width: 22px; height: 22px; }
+  #recBtn.on { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(217,58,58,.5)} 70%{box-shadow:0 0 0 12px rgba(217,58,58,0)} 100%{box-shadow:0 0 0 0 rgba(217,58,58,0)} }
+  .status { flex: 1; min-width: 0; }
+  #timer { font-size: 20px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .spkbar { display: flex; gap: 6px; overflow-x: auto; padding-top: 4px; }
+  .spkbar button { flex: none; padding: 3px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; cursor: pointer; }
+  .spkbar button.on { background: var(--main); color: #fff; border-color: var(--main); }
+  #minutesView { line-height: 1.75; }
+  #minutesView h1 { font-size: 20px; margin: 4px 0 10px; }
+  #minutesView h2 { font-size: 17px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid var(--main-weak); color: var(--main); }
+  #minutesView h3 { font-size: 15px; margin: 12px 0 4px; }
+  #minutesView ul { margin: 4px 0; padding-left: 1.3em; }
+  #minutesView p { margin: 6px 0; }
+  .note { background: var(--main-weak); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  .warn { background: #fff3cd; color: #6a4b00; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  @media (prefers-color-scheme: dark) { .warn { background: #3b3115; color: #f2d98a; } }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); width: min(560px, calc(100vw - 32px)); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 12px; }
+  .hist { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hist .t { flex: 1; cursor: pointer; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hidden { display: none !important; }
+  .toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .92; }
+</style>
+</head>
+<body>
+<header>
+  <h1>議事録メーカー</h1>
+  <button id="histBtn">履歴</button>
+  <button id="setBtn">設定</button>
+</header>
+
+<div class="wrap">
+  <div id="unsupported" class="warn hidden">
+    このブラウザは音声認識に対応していません。PCは <b>Google Chrome</b> または <b>Microsoft Edge</b>、iPhoneは <b>Safari</b> で開いてください。
+  </div>
+
+  <div class="card">
+    <div class="field"><label>会議名</label><input id="mTitle" placeholder="例：定例会議"></div>
+    <div class="row">
+      <div><label>日時</label><input id="mDate" type="datetime-local"></div>
+      <div><label>参加者（読点・カンマ区切り）</label><input id="mAttendees" placeholder="例：山田、佐藤、鈴木"></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="trans" class="on">文字起こし</button>
+    <button data-tab="minutes">議事録</button>
+  </div>
+
+  <section id="tab-trans">
+    <div class="card">
+      <div id="lines"></div>
+      <div id="interim"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="manualText" placeholder="手入力でメモを追加（Enter）" style="flex:4 1 200px">
+        <button class="btn" id="manualAdd" style="flex:1 1 60px">追加</button>
+      </div>
+    </div>
+    <p class="muted">文字をタップすると修正できます。話者ラベルをタップすると話者を変更できます。</p>
+  </section>
+
+  <section id="tab-minutes" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn primary" id="genBtn">議事録を作成（Gemini）</button>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>追加の指示（任意）</label>
+        <input id="extraPrompt" placeholder="例：営業向けに簡潔に／ToDoを詳しく">
+      </div>
+    </div>
+    <div class="card">
+      <div id="minutesEmpty" class="empty">まだ議事録がありません。<br>文字起こし後に「議事録を作成」を押してください。</div>
+      <div id="minutesView"></div>
+      <textarea id="minutesEdit" class="hidden" rows="22"></textarea>
+      <div class="row" style="margin-top:12px" id="minutesActions">
+        <button class="btn" id="editBtn">編集</button>
+        <button class="btn" id="copyBtn">コピー</button>
+        <button class="btn" id="dlMinBtn">議事録を保存(.md)</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="row">
+    <button class="btn" id="dlTransBtn">文字起こしを保存(.txt)</button>
+    <button class="btn" id="newBtn">新しい会議</button>
+  </div>
+</div>
+
+<div class="recbar">
+  <div class="inner">
+    <button id="recBtn" aria-label="録音開始/停止"><span></span></button>
+    <div class="status">
+      <div><span id="timer">00:00:00</span> <span id="recState" class="muted">待機中</span></div>
+      <div class="spkbar" id="spkbar"></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="setDlg">
+  <h2>設定</h2>
+  <div class="field">
+    <label>Gemini APIキー</label>
+    <input id="sKey" type="password" autocomplete="off" placeholder="AIza...">
+    <div class="muted">Google AI Studio（aistudio.google.com）で取得できます。キーはこの端末のブラウザ内にだけ保存されます。</div>
+  </div>
+  <div class="field">
+    <label>Geminiモデル名</label>
+    <input id="sModel" placeholder="gemini-2.5-flash">
+  </div>
+  <div class="field">
+    <label>話者ボタン（カンマ区切り・空欄なら非表示）</label>
+    <input id="sSpeakers" placeholder="例：山田,佐藤,鈴木">
+    <div class="muted">自動の話者判別はありません。話している人のボタンを押すと、以降の発言にその名前が付きます。空欄なら参加者欄の名前を使います。</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="sCancel">閉じる</button>
+    <button class="btn primary" id="sSave">保存</button>
+  </div>
+</dialog>
+
+<dialog id="histDlg">
+  <h2>会議の履歴</h2>
+  <div id="histList"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="hClose">閉じる</button></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const STORE = 'gijiroku.meetings.v1';
+  const SETTINGS = 'gijiroku.settings.v1';
+  const DEFAULT_MODEL = 'gemini-2.5-flash';
+
+  // ---------- storage ----------
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('保存に失敗しました（容量不足の可能性）'); } };
+
+  let settings = Object.assign({ apiKey: '', model: DEFAULT_MODEL, speakers: '' }, load(SETTINGS, {}));
+  let meetings = load(STORE, []);
+  let m = null;          // current meeting
+  let currentSpeaker = '';
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const nowLocalInput = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
+
+  function newMeeting() {
+    m = { id: Date.now().toString(36), title: '', date: nowLocalInput(), attendees: '', lines: [], minutes: '', elapsed: 0 };
+    meetings.unshift(m); persist(); renderAll();
+  }
+  let persistTimer;
+  function persist() {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      // drop empty meetings other than current
+      meetings = meetings.filter(x => x === m || x.lines.length || x.minutes || x.title);
+      save(STORE, meetings);
+    }, 300);
+  }
+
+  // ---------- render ----------
+  function speakerList() {
+    const src = settings.speakers.trim() || (m ? m.attendees : '');
+    return src.split(/[,、，\s]+/).map(s => s.trim()).filter(Boolean);
+  }
+  function renderSpeakers() {
+    const list = speakerList();
+    const bar = $('spkbar');
+    if (!list.length) { bar.innerHTML = ''; return; }
+    if (currentSpeaker && !list.includes(currentSpeaker)) currentSpeaker = '';
+    bar.innerHTML = ['', ...list].map(s => `<button data-s="${esc(s)}" class="${s === currentSpeaker ? 'on' : ''}">${s ? esc(s) : '話者なし'}</button>`).join('');
+  }
+  function renderLines() {
+    const box = $('lines');
+    if (!m.lines.length) { box.innerHTML = '<div class="empty">下の赤いボタンを押すと文字起こしが始まります</div>'; return; }
+    box.innerHTML = m.lines.map((l, i) => `
+      <div class="line" data-i="${i}">
+        <div class="time">${esc(l.t)}</div>
+        ${l.speaker ? `<button class="spk">${esc(l.speaker)}</button>` : (speakerList().length ? '<button class="spk">＋</button>' : '')}
+        <div class="txt" contenteditable="true">${esc(l.text)}</div>
+        <button class="del" title="削除">×</button>
+      </div>`).join('');
+  }
+  function appendLine(l) {
+    if (m.lines.length === 1) return renderLines();
+    renderLines();
+  }
+  function renderMinutes() {
+    const has = !!m.minutes.trim();
+    $('minutesEmpty').classList.toggle('hidden', has);
+    $('minutesActions').classList.toggle('hidden', !has);
+    $('minutesView').innerHTML = has ? md(m.minutes) : '';
+  }
+  function renderAll() {
+    $('mTitle').value = m.title; $('mDate').value = m.date; $('mAttendees').value = m.attendees;
+    renderLines(); renderMinutes(); renderSpeakers(); updateTimer();
+    $('minutesEdit').classList.add('hidden'); $('minutesView').classList.remove('hidden'); $('editBtn').textContent = '編集';
+  }
+
+  // minimal markdown -> html
+  function md(src) {
+    const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
+    const out = []; let inList = false;
+    for (const raw of src.split('\n')) {
+      const line = raw.replace(/\s+$/, '');
+      const li = line.match(/^\s*(?:[-*・]|\d+\.)\s+(.*)$/);
+      if (li) {
+        if (!inList) { out.push('<ul>'); inList = true; }
+        let c = li[1];
+        if (/^\[ \]\s*/.test(c)) c = '☐ ' + c.replace(/^\[ \]\s*/, '');
+        else if (/^\[x\]\s*/i.test(c)) c = '☑ ' + c.replace(/^\[x\]\s*/i, '');
+        out.push(`<li>${inline(c)}</li>`); continue;
+      }
+      if (inList) { out.push('</ul>'); inList = false; }
+      const h = line.match(/^(#{1,3})\s+(.*)$/);
+      if (h) { out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); continue; }
+      if (/^\s*$/.test(line) || /^-{3,}$/.test(line)) continue;
+      out.push(`<p>${inline(line)}</p>`);
+    }
+    if (inList) out.push('</ul>');
+    return out.join('');
+  }
+
+  // ---------- speech recognition ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let rec = null, recording = false, startedAt = 0, tick = null, wakeLock = null, lastFinal = { text: '', at: 0 };
+
+  if (!SR) $('unsupported').classList.remove('hidden');
+
+  function updateTimer() {
+    const ms = (m ? m.elapsed : 0) + (recording ? Date.now() - startedAt : 0);
+    const s = Math.floor(ms / 1000);
+    $('timer').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  }
+
+  function addFinal(text) {
+    text = text.trim();
+    if (!text) return;
+    const now = Date.now();
+    // iOS sometimes repeats the same final result
+    if (text === lastFinal.text && now - lastFinal.at < 4000) return;
+    lastFinal = { text, at: now };
+    m.lines.push({ t: clock(), speaker: currentSpeaker, text });
+    persist(); appendLine();
+    const box = $('lines'); box.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function makeRec() {
+    const r = new SR();
+    r.lang = 'ja-JP';
+    r.interimResults = true;
+    r.continuous = !isIOS;   // iOS is more stable with short sessions that we restart
+    r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) addFinal(res[0].transcript);
+        else interim += res[0].transcript;
+      }
+      $('interim').textContent = interim;
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        stopRec(); alert('マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。');
+      } else if (e.error === 'network') {
+        $('recState').textContent = 'ネットワークエラー・再接続中…';
+      } else if (e.error === 'audio-capture') {
+        stopRec(); alert('マイクが見つかりません。');
+      }
+      // 'no-speech' / 'aborted' → onend restarts
+    };
+    r.onend = () => {
+      // flush pending interim text as a final line
+      const pending = $('interim').textContent;
+      if (pending && isIOS) addFinal(pending);
+      $('interim').textContent = '';
+      if (recording) setTimeout(() => { if (recording) { try { rec = makeRec(); rec.start(); } catch {} } }, isIOS ? 150 : 300);
+    };
+    return r;
+  }
+
+  async function startRec() {
+    if (!SR) { alert('このブラウザは音声認識に対応していません。PCはChrome/Edge、iPhoneはSafariをお使いください。'); return; }
+    recording = true; startedAt = Date.now();
+    $('recBtn').classList.add('on'); $('recState').textContent = '文字起こし中';
+    try { rec = makeRec(); rec.start(); } catch (e) { console.error(e); }
+    tick = setInterval(updateTimer, 500);
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+  }
+  function stopRec() {
+    if (!recording) return;
+    recording = false;
+    m.elapsed += Date.now() - startedAt;
+    clearInterval(tick); updateTimer();
+    try { rec && rec.stop(); } catch {}
+    $('recBtn').classList.remove('on'); $('recState').textContent = '停止中';
+    try { wakeLock && wakeLock.release(); } catch {} wakeLock = null;
+    persist();
+  }
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && recording && 'wakeLock' in navigator) {
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+    }
+  });
+
+  // ---------- Gemini ----------
+  function transcriptText() {
+    return m.lines.map(l => `[${l.t}]${l.speaker ? ' ' + l.speaker + '：' : ' '}${l.text}`).join('\n');
+  }
+  async function generateMinutes() {
+    if (!m.lines.length) { toast('文字起こしがありません'); return; }
+    if (!settings.apiKey) { toast('先に設定でGemini APIキーを入力してください'); openSettings(); return; }
+    if (recording) stopRec();
+    const btn = $('genBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 作成中…';
+    const date = m.date ? m.date.replace('T', ' ') : '';
+    const prompt = `あなたは優秀な議事録作成者です。以下は会議の音声をブラウザの音声認識で文字起こししたものです。
+誤変換・言い直し・相づち・フィラー（えー、あのー等）を含みます。文脈から明らかな誤変換は正しく直して解釈し、内容を捏造しないでください。
+話者名が付いていない発言は、無理に発言者を推測しないでください。
+
+次の構成で、日本語のMarkdownで議事録を作成してください（表は使わず、見出しと箇条書きのみ）。
+
+# （会議名）議事録
+- 日時：
+- 参加者：
+
+## 概要
+（会議全体を3〜5行で）
+
+## 議題と議論の内容
+### （議題ごとに見出し）
+- 主な意見・議論の要点
+
+## 決定事項
+-
+
+## ToDo
+- [ ] 内容（担当：〇〇／期限：〇〇）※不明な場合は「未定」
+
+## 次回予定・保留事項
+- （なければ「特になし」）
+
+${$('extraPrompt').value.trim() ? '追加の指示：' + $('extraPrompt').value.trim() + '\n' : ''}
+---
+会議名：${m.title || '（未入力）'}
+日時：${date || '（未入力）'}
+参加者：${m.attendees || '（未入力）'}
+
+文字起こし：
+${transcriptText()}`;
+
+    try {
+      const model = (settings.model || DEFAULT_MODEL).trim();
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.apiKey },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3 } })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+      if (!text) throw new Error('応答が空でした（' + (data.candidates?.[0]?.finishReason || 'unknown') + '）');
+      m.minutes = text.replace(/^```(?:markdown)?\s*/i, '').replace(/```\s*$/, '');
+      persist(); renderMinutes(); toast('議事録を作成しました');
+    } catch (e) {
+      alert('議事録の作成に失敗しました：\n' + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '議事録を作成（Gemini）';
+    }
+  }
+
+  // ---------- export ----------
+  function download(name, text) {
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const baseName = () => `${(m.date || '').slice(0, 10)}_${(m.title || '会議').replace(/[\\/:*?"<>|]/g, '_')}`;
+
+  // ---------- settings / history ----------
+  function openSettings() {
+    $('sKey').value = settings.apiKey; $('sModel').value = settings.model; $('sSpeakers').value = settings.speakers;
+    $('setDlg').showModal();
+  }
+  function openHistory() {
+    const list = meetings.filter(x => x.lines.length || x.minutes || x.title);
+    $('histList').innerHTML = list.length ? list.map(x => `
+      <div class="hist" data-id="${x.id}">
+        <div class="t"><b>${esc(x.title || '（無題）')}</b><br><span class="muted">${esc((x.date || '').replace('T', ' '))}・発言 ${x.lines.length}件${x.minutes ? '・議事録あり' : ''}</span></div>
+        <button class="btn hdel">削除</button>
+      </div>`).join('') : '<div class="empty">履歴はありません</div>';
+    if (!$('histDlg').open) $('histDlg').showModal();
+  }
+
+  // ---------- events ----------
+  $('recBtn').onclick = () => recording ? stopRec() : startRec();
+  $('spkbar').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; currentSpeaker = b.dataset.s; renderSpeakers(); };
+  ['mTitle', 'mDate', 'mAttendees'].forEach(id => $(id).addEventListener('input', () => {
+    m.title = $('mTitle').value; m.date = $('mDate').value; m.attendees = $('mAttendees').value;
+    if (id === 'mAttendees') { renderSpeakers(); }
+    persist();
+  }));
+  $('lines').addEventListener('focusout', (e) => {
+    const row = e.target.closest('.line'); if (!row || !e.target.classList.contains('txt')) return;
+    const i = +row.dataset.i; m.lines[i].text = e.target.innerText.trim(); persist();
+  });
+  $('lines').addEventListener('click', (e) => {
+    const row = e.target.closest('.line'); if (!row) return; const i = +row.dataset.i;
+    if (e.target.classList.contains('del')) {
+      if (confirm('この発言を削除しますか？')) { m.lines.splice(i, 1); persist(); renderLines(); }
+    } else if (e.target.classList.contains('spk')) {
+      const list = ['', ...speakerList()];
+      const cur = list.indexOf(m.lines[i].speaker);
+      m.lines[i].speaker = list[(cur + 1) % list.length]; persist(); renderLines();
+    }
+  });
+  const addManual = () => { const v = $('manualText').value.trim(); if (!v) return; addFinal(v); $('manualText').value = ''; };
+  $('manualAdd').onclick = addManual;
+  $('manualText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addManual(); } });
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    $('tab-trans').classList.toggle('hidden', b.dataset.tab !== 'trans');
+    $('tab-minutes').classList.toggle('hidden', b.dataset.tab !== 'minutes');
+  });
+  $('genBtn').onclick = generateMinutes;
+  $('editBtn').onclick = () => {
+    const editing = !$('minutesEdit').classList.contains('hidden');
+    if (editing) { m.minutes = $('minutesEdit').value; persist(); renderMinutes(); }
+    else { $('minutesEdit').value = m.minutes; }
+    $('minutesEdit').classList.toggle('hidden', editing); $('minutesView').classList.toggle('hidden', !editing);
+    $('editBtn').textContent = editing ? '編集' : '編集を確定';
+  };
+  $('copyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(m.minutes); toast('コピーしました'); }
+    catch { $('minutesEdit').value = m.minutes; toast('コピーできませんでした'); }
+  };
+  $('dlMinBtn').onclick = () => download(baseName() + '_議事録.md', m.minutes);
+  $('dlTransBtn').onclick = () => {
+    if (!m.lines.length) return toast('文字起こしがありません');
+    download(baseName() + '_文字起こし.txt', `${m.title}\n${(m.date || '').replace('T', ' ')}\n参加者：${m.attendees}\n\n${transcriptText()}\n`);
+  };
+  $('newBtn').onclick = () => { if (recording) stopRec(); if (m.lines.length && !confirm('新しい会議を始めますか？（今の内容は履歴に保存されています）')) return; newMeeting(); toast('新しい会議を作成しました'); };
+
+  $('setBtn').onclick = openSettings;
+  $('sCancel').onclick = () => $('setDlg').close();
+  $('sSave').onclick = () => {
+    settings = { apiKey: $('sKey').value.trim(), model: $('sModel').value.trim() || DEFAULT_MODEL, speakers: $('sSpeakers').value.trim() };
+    save(SETTINGS, settings); $('setDlg').close(); renderSpeakers(); renderLines(); toast('設定を保存しました');
+  };
+  $('histBtn').onclick = openHistory;
+  $('hClose').onclick = () => $('histDlg').close();
+  $('histList').onclick = (e) => {
+    const row = e.target.closest('.hist'); if (!row) return;
+    const x = meetings.find(y => y.id === row.dataset.id);
+    if (e.target.classList.contains('hdel')) {
+      if (!confirm('この会議を削除しますか？元に戻せません。')) return;
+      meetings = meetings.filter(y => y !== x);
+      if (x === m) { m = meetings[0] || null; if (!m) newMeeting(); }
+      save(STORE, meetings); renderAll(); openHistory();
+    } else {
+      if (recording) stopRec();
+      m = x; renderAll(); $('histDlg').close();
+    }
+  };
+
+  // ---------- init ----------
+  const latest = meetings[0];
+  if (latest && !latest.lines.length && !latest.minutes) { m = latest; renderAll(); }
+  else newMeeting();
+})();
+</script>
+</body>
+</html>
